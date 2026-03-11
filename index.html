@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChatGPT in Credit-Bearing Courses – GLAT Overview</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: linear-gradient(160deg, #eef7fc 0%, #f4eef9 100%);
+      color: #1e293b;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem 4rem;
+      gap: 1.6rem;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: .4rem;
+    }
+
+    header h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: #29B5E8;
+      letter-spacing: -.02em;
+    }
+
+    header p {
+      margin-top: .4rem;
+      font-size: .9rem;
+      color: #64748b;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.06);
+      padding: 1.6rem 2rem;
+      width: 100%;
+      max-width: 960px;
+    }
+
+    .card h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 1rem;
+    }
+
+    .chart-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.6rem;
+      width: 100%;
+      max-width: 960px;
+    }
+
+    .chart-wrap { position: relative; height: 300px; }
+    .chart-wrap-tall { position: relative; height: 340px; }
+
+    /* map */
+    #map-div { width: 100%; height: 380px; }
+
+    /* dimension table */
+    .dim-table-wrap { margin-top: 1.2rem; overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .8rem;
+    }
+
+    thead th {
+      text-align: left;
+      padding: .5rem .65rem;
+      background: #eef7fc;
+      color: #4a7a8a;
+      font-weight: 600;
+      border-bottom: 2px solid #c4e8f5;
+      white-space: nowrap;
+    }
+
+    tbody tr { border-bottom: 1px solid #f1f5f9; }
+    tbody tr:hover { background: #f8fafc; }
+
+    tbody td {
+      padding: .45rem .65rem;
+      vertical-align: middle;
+    }
+
+    .title-cell {
+      max-width: 340px;
+      line-height: 1.4;
+    }
+
+    .title-cell a {
+      color: #0f766e;
+      text-decoration: none;
+    }
+
+    .title-cell a:hover { text-decoration: underline; }
+
+    /* dimension badges */
+    .dim-badge {
+      display: inline-block;
+      padding: .18rem .55rem;
+      border-radius: 20px;
+      font-size: .72rem;
+      font-weight: 600;
+      cursor: default;
+      user-select: none;
+      transition: transform .1s;
+    }
+
+    .dim-badge:hover { transform: scale(1.08); }
+
+    .dim-yes { background: #d1fae5; color: #065f46; }
+    .dim-no  { background: #f1f5f9; color: #94a3b8; }
+
+    /* tooltip */
+    #tt {
+      display: none;
+      position: fixed;
+      background: #1e293b;
+      color: #f8fafc;
+      border-radius: 10px;
+      padding: .8rem 1rem;
+      font-size: .78rem;
+      max-width: 360px;
+      line-height: 1.55;
+      pointer-events: none;
+      z-index: 1000;
+      box-shadow: 0 4px 20px rgba(0,0,0,.35);
+    }
+
+    #tt strong {
+      display: block;
+      font-size: .82rem;
+      margin-bottom: .4rem;
+      color: #7dd8f5;
+    }
+
+    .filter-row {
+      display: flex;
+      gap: .5rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+
+    .filter-btn {
+      padding: .28rem .7rem;
+      border-radius: 20px;
+      border: 1.5px solid #cbd5e1;
+      background: #fff;
+      font-size: .78rem;
+      color: #475569;
+      cursor: pointer;
+      transition: all .15s;
+    }
+
+    .filter-btn.active, .filter-btn:hover {
+      border-color: #29B5E8;
+      color: #007ead;
+      background: #e8f7fd;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>ChatGPT in Credit-Bearing Courses</h1>
+  <p>70 articles • GLAT literacy dimensions • geographic distribution • publication trend</p>
+</header>
+
+<!-- Map: full width -->
+<div class="card" style="max-width:960px">
+  <h2>Articles by Country</h2>
+  <div id="map-div"></div>
+</div>
+
+<!-- Row: year + dim -->
+<div class="chart-row">
+  <div class="card">
+    <h2>Articles by Year</h2>
+    <div class="chart-wrap-tall">
+      <canvas id="year-chart"></canvas>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Articles Addressing Each GLAT Dimension</h2>
+    <div class="chart-wrap" style="height:300px">
+      <canvas id="dim-chart"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Article table -->
+<div class="card">
+  <h2>Article × Dimension Detail</h2>
+  <p style="font-size:.8rem;color:#64748b;margin-bottom:.8rem">
+    Hover over a coloured badge to see the abstract text that triggered the match.
+  </p>
+  <div class="filter-row" id="filter-row"></div>
+  <div class="dim-table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Year</th>
+          <th>Title</th>
+          <th>Country</th>
+          <th title="Know &amp; Understand – foundational concepts of LLMs">Know</th>
+          <th title="Use &amp; Apply – prompting strategies">Use</th>
+          <th title="Evaluate &amp; Create – verify &amp; cross-check outputs">Evaluate</th>
+          <th title="Ethics – academic integrity, responsible use">Ethics</th>
+        </tr>
+      </thead>
+      <tbody id="article-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div id="tt"></div>
+
+<script>
+/* ── data ── */
+const articles = [{"title": "A mixed methods crossover randomized controlled trial exploring the experiences, perceptions, and usability of artificial intelligence (ChatGPT) in health sciences education", "year": 2024, "country": "Brazil", "doi": "10.1177/20552076241298485", "know": "yes", "know_text": "Background Generative artificial intelligence (AI) integrated programs such as Chat Generative Pre-trained Transformers (ChatGPT) are becoming more widespread in educational settings, with mounting ethical and reliability concerns regarding its usage.", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "yes", "ethics_text": "However, students identified challenges associated with reliability and accuracy, and concerns about academic integrity.Conclusions Despite the benefits and positive usability of ChatGPT-3.5 identified by students, an explicit need for the development of policies, procedures and regulations remains."}, {"title": "Adaptive Teaching for Autistic Graduate Students in Indonesia: Exploring the Role of AI Tools Like ChatGPT in Inclusive English Education", "year": 2025, "country": "Indonesia", "doi": "10.1080/1358684X.2025.2492022", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Adoption and Impact of ChatGPT in Computer Science Education: A Case Study on a Database Administration Course", "year": 2024, "country": "Spain", "doi": "10.3390/ai5040114", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "AI Meets Academia: Enhancing Statistics Education with ChatGPT in Undergraduate Courses", "year": 2025, "country": "Canada", "doi": "10.1007/s11528-025-01112-x", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "yes", "ethics_text": "However, concerns about reliability (68.8%) and academic integrity (18.8%) were noted."}, {"title": "An AI Solution: Using ChatGPT to Counter Plagiarism and Boost Enrollments in Hispanic Literature Courses", "year": 2023, "country": "United States", "doi": "10.23870/marlas.444", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "yes", "ethics_text": "The introduction of ChatGPT into these learning environments aimed to address two key challenges in teaching Spanish and Latin American literature: falling enrollment rates and rising instances of plagiarism. | In addition, the data collected, along with the professor\u2019s analysis of final papers, indicate that ChatGPT can be effective in curbing plagiarism. | Responsible AI utilization is becoming increasingly vital in various job markets, and integrating such skills into curricula from STEM to Humanities is crucial for our students\u2019 future career success."}, {"title": "AI support meets AR visualization for Alice and Bob: personalized learning based on individual ChatGPT feedback in an AR quantum cryptography experiment for physics lab courses", "year": 2025, "country": "Germany", "doi": "10.1140/epjqt/s40507-025-00310-z", "know": "yes", "know_text": "In addition, personalized feedback on challenging concepts can facilitate learning, and large language models (LLMs) like ChatGPT can effectively deliver such feedback.", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Using ChatGPT in Teaching Computer Programming and Studying its Impact on Students Performance", "year": 2024, "country": "Oman", "doi": "10.34190/EJEL.22.6.3380", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "yes", "ethics_text": "As they might seek help from ChatGPT, these types of assessments could be considered a potential threat to academic integrity and may be viewed as a form of academic dishonesty."}, {"title": "A Mixed-Method Study on the Effectiveness of Using ChatGPT in Academic Writing and Students' Perceived Experiences", "year": 2025, "country": "Indonesia", "doi": "10.17323/jle.2025.17913", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Critical Thinking with AI: Navigating ChatGPT in Engineering Education", "year": 2024, "country": "Switzerland", "doi": "10.5281/zenodo.14256737", "know": "no", "know_text": "", "use": "yes", "use_text": "The integration of Artificial Intelligence (AI) tools in educational settings presents both opportunities and challenges.This teaching innovation project presents a practical example of how generative AI-Tools (here ChatGPT) can be integrated into a Physics course in engineering education at the Zurich University of Applied Sciences (ZHAW) School of Engineering (SoE).Specifically, it first assesses how engineering students utilize generative AI-Tools in their daily work.Then, it explores how such a project can be used to improve the AI Literacy of the students, aiming to also boost students' critical thinking and evaluative judgement capabilities while using such tools.Students are asked to use and reflect upon ChatGPT in a lab session from the module \"Physical Principles of Sensor Technology\" in the third semester of the BSc Data Science program.The project is designed to encourage and guide students' use of AI technologies, promoting critical engagement in the context of their studies.It employs a mixed-methods approach to gather insights into students' perceptions and experiences with ChatGPT.The outcomes highlight a generally positive reception towards AI-Tools, being utilized for various academic tasks, including programming, data analysis, and general academic support.Challenges identified include the reliability and accuracy of AI-generated content, the development of effective prompts, and the need for guidance of critical evaluation of AI-provided information.The project's findings are summarised in a best practice guideline designed to support future students and to enhance the discourse on the use of AI tools at the School of Engineering.", "evaluate": "yes", "evaluate_text": "The integration of Artificial Intelligence (AI) tools in educational settings presents both opportunities and challenges.This teaching innovation project presents a practical example of how generative AI-Tools (here ChatGPT) can be integrated into a Physics course in engineering education at the Zurich University of Applied Sciences (ZHAW) School of Engineering (SoE).Specifically, it first assesses how engineering students utilize generative AI-Tools in their daily work.Then, it explores how such a project can be used to improve the AI Literacy of the students, aiming to also boost students' critical thinking and evaluative judgement capabilities while using such tools.Students are asked to use and reflect upon ChatGPT in a lab session from the module \"Physical Principles of Sensor Technology\" in the third semester of the BSc Data Science program.The project is designed to encourage and guide students' use of AI technologies, promoting critical engagement in the context of their studies.It employs a mixed-methods approach to gather insights into students' perceptions and experiences with ChatGPT.The outcomes highlight a generally positive reception towards AI-Tools, being utilized for various academic tasks, including programming, data analysis, and general academic support.Challenges identified include the reliability and accuracy of AI-generated content, the development of effective prompts, and the need for guidance of critical evaluation of AI-provided information.The project's findings are summarised in a best practice guideline designed to support future students and to enhance the discourse on the use of AI tools at the School of Engineering.", "ethics": "no", "ethics_text": ""}, {"title": "Two years after ChatGPT: a thematic analysis of First-Year students' reflections on AI tool use in higher education", "year": 2025, "country": "United States", "doi": "10.1108/JICES-05-2025-0118", "know": "no", "know_text": "", "use": "yes", "use_text": "Introducing prompt engineering and source evaluation into curricula may help students use AI responsibly while enhancing their learning outcomes.Social implicationsStudent reflections indicate that AI tools like ChatGPT may help democratize academic support by offering accessible, on-demand assistance, particularly for those without access to tutoring or support services.", "evaluate": "no", "evaluate_text": "", "ethics": "yes", "ethics_text": "Future research should explore AI use across diverse institutions and instructional contexts and investigate how students develop AI literacy and ethical reasoning over time.Practical implicationsAs generative AI becomes commonplace in student workflows, educators must rethink assignment design, academic integrity policies and digital literacy instruction."}, {"title": "Practical Impact of ChatGPTin Introduction to Computer Science Course: Exam Score and Real Learning Effectiveness", "year": 2025, "country": "Taiwan", "doi": "10.1109/ICIET66371.2025.11046240", "know": "no", "know_text": "", "use": "yes", "use_text": "These findings highlight the importance of precise input prompts in generating accurate responses.", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Implementation and evaluation of an optimized surgical clerkship teaching model utilizing ChatGPT", "year": 2024, "country": "China", "doi": "10.1186/s12909-024-06575-9", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Integration of ChatGPT to Enhance Active Learning at the Undergraduate Level", "year": 2025, "country": "Pakistan", "doi": "10.31901/24566322.2025/49.03.1402", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Effectiveness of Using ChatGPT as a Tool to Strengthen Benefits of the Flipped Learning Strategy", "year": 2024, "country": "Mexico", "doi": "10.3390/educsci14060660", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "AI-Supported Learning: Integrating ChatGPT to Enhance Cognitive Skills in STEM Education", "year": 2025, "country": "Mexico", "doi": "10.1109/EDUCON62633.2025.11016379", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "yes", "ethics_text": "Future studies should also explore the ethical implications of AI in educational contexts and its role in supporting responsible, critical engagement among learners."}, {"title": "Analysing nontraditional students' ChatGPT interaction, engagement, self-efficacy and performance: A mixed-methods approach", "year": 2025, "country": "United States", "doi": "10.1111/bjet.13588", "know": "no", "know_text": "", "use": "yes", "use_text": "ChatGPT interactions were analysed using four metrics: prompt number, depth of knowledge (DoK), prompt relevance and originality. | Results showed that ChatGPT prompt numbers (\u03b2 = 0.256, p < 0.03) and engagement (\u03b2 = 0.267, p < 0.05) significantly predicted performance, while self-efficacy did not. | Students' DoK (r = 0.40, p < 0.01) and prompt relevance (r = 0.42, p < 0.01) were positively correlated with performance. | The study highlights the need for targeted guidance in prompt engineering and AI literacy training to help nontraditional higher education students leverage ChatGPT more effectively for higher-order thinking tasks. | What this paper adds Empirical evidence of how nontraditional students interact with ChatGPT through multiple metrics (prompt number, DoK, relevance and originality). | Implications for practice and/or policy Need for explicit instruction in prompt engineering as a critical skill for higher-order thinking.", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Analyzing Chat Protocols of Novice Programmers Solving Introductory Programming Tasks with ChatGPT", "year": 2024, "country": "Germany", "doi": "10.18420/delfi2024_05", "know": "yes", "know_text": "Large Language Models (LLMs) have taken the world by storm, and students are assumed to use related tools at a great scale.", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "The Application and Effectiveness Evaluation of ChatGPT in English Teaching", "year": 2025, "country": "China", "doi": "10.1109/EESPE63401.2025.10986788", "know": "yes", "know_text": "With the rapid advancements in generative artificial intelligence, ChatGPT, an advanced large-scale language model, has found widespread applications in English teaching.", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Assessing ChatGPT in digital education: A case study on student perception", "year": 2025, "country": "Brazil", "doi": "10.1016/j.dte.2025.100067", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Between Promise and Peril: Ethical and Pedagogical Challenges of ChatGPT Use in Classrooms", "year": 2025, "country": "Pakistan", "doi": "10.13187/me.2025.3.419", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "yes", "evaluate_text": "However, multiple challenges emerged, including limited digital infrastructure, a lack of AI-specific professional development, concerns about the accuracy of AI-generated content, and the risk of academic dishonesty.", "ethics": "yes", "ethics_text": "This qualitative study explores how private school teachers in Pakistan perceive and navigate the integration of ChatGPT into their teaching practices, focusing on its impact on critical thinking development, the challenges of implementation, and ethical concerns. | However, multiple challenges emerged, including limited digital infrastructure, a lack of AI-specific professional development, concerns about the accuracy of AI-generated content, and the risk of academic dishonesty. | Teachers also expressed ethical concerns regarding plagiarism, data privacy, and the cultural relevance of content."}, {"title": "Bridging the Gap: ChatGPT\u2019s Role in Enhancing STEM Education", "year": 2025, "country": "United States", "doi": "10.55982/openpraxis.17.1.685", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "\u201cBut I Didn\u2019t Use ChatGPT!\u201d: Democratic Course Design and Generative Artificial Intelligence in Higher Education Landscape", "year": 2025, "country": "United States", "doi": "10.1177/0092055X251342530", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Can ChatGPT effectively complement teacher assessment of undergraduate students\u2019 academic writing?", "year": 2024, "country": null, "doi": "10.1080/02602938.2024.2301722", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "ChatGPT as a Virtual Peer: Enhancing Critical Thinking in Flipped Veterinary Anatomy Education", "year": 2025, "country": "Spain", "doi": "10.3390/ime4030034", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "yes", "evaluate_text": "While students appreciated ChatGPT\u2019s role in reinforcing knowledge and sparking discussion, they also flagged inaccuracies and emphasized the need for critical evaluation.", "ethics": "no", "ethics_text": ""}, {"title": "ChatGPT Calls for Self Reflection: Student Perceptions of Evaluation Activities in Video", "year": 2024, "country": "Brazil", "doi": "10.1109/TALE62452.2024.10834346", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "ChatGPT effects on cognitive skills of undergraduate students: Receiving instant responses from AI-based conversational large language models (LLMs)", "year": 2024, "country": "Ghana", "doi": "10.1016/j.caeai.2023.100198", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "CHATGPT FOR OPERATING SYSTEMS: HIGHER-ORDER THINKING IN FOCUS", "year": 2025, "country": "Jordan", "doi": "10.28945/5382", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "ChatGPT in class: motivation, schadenfreude and student usage intentions", "year": 2025, "country": "United States", "doi": "10.1108/YC-09-2024-2252", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "yes", "ethics_text": "Study 1, analyzed with SmartPLS, measured students\u2019 intrinsic motivation, cognitive engagement, dispositional envy, emotional dissonance and schadenfreude experienced in response to academic dishonesty related to ChatGPT. | Drawing on social comparison and social identity theories, it sheds new light on the dynamics of academic integrity and the emotional landscape surrounding AI tools like ChatGPT, thus filling a research gap in understanding student behavior and perceptions in higher education."}, {"title": "ChatGPT in English Language Learning: Exploring Perceptions and Promoting Autonomy in a University EFL Context", "year": 2024, "country": "South Korea", "doi": "10.55593/ej.28109a8", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "ChatGPT in the Classroom: A Shift in Engineering Design Education", "year": 2024, "country": "Australia", "doi": "10.1109/EDUCON60312.2024.10578884", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "ChatGPT in the Classroom: Evaluating its Role in Fostering Critical Evaluation Skills", "year": 2025, "country": "United Kingdom", "doi": "10.1007/s40593-024-00452-8", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "yes", "evaluate_text": "This study outlines an innovative project that investigates the use of ChatGPT as a tool for enhancing the critical evaluation skills of master\u2019s students in biomedical science. | Using a dual approach combining AI-generated essay writing with subsequent student-led critical evaluation, this project sought to foster deeper critical evaluation skills in learners. | By having participants critically assess AI-generated essays, supported critical evaluation based on peer-reviewed literature, the project aimed to deepen their evaluative skills. | However, this study did see an increase in marks for participants\u2019 critical evaluations. | This suggests that ChatGPT was more effective as an assessment tool when used for critical evaluation tasks, aligning with pedagogical emphasis on nurturing critical evaluation skills.", "ethics": "yes", "ethics_text": "The increasing prevalence of artificial intelligence in educational domains raises both opportunities and challenges in the context of academic integrity and pedagogical efficacy."}, {"title": "ChatGPT in the Classroom. Exploring Its Potential and Limitations in a Functional Programming Course", "year": 2024, "country": "Romania", "doi": "10.1080/10447318.2023.2269006", "know": "yes", "know_text": "Based on these findings, we discuss the pros and cons of ChatGPT in a teaching environment, as well as means for integrating GPT models for generating code reviews, in order to improve the code-writing skills of students.", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "yes", "ethics_text": "ChatGPT can generate unique responses which render any traditional anti-plagiarism tool useless."}, {"title": "ChatGPT Perception and Usage in Object-Oriented Programming of Students from a Philippine Private University", "year": 2025, "country": "Philippines", "doi": "10.1109/ICETT66247.2025.11137330", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "yes", "ethics_text": "This study also contributes to the expanding body of knowledge that gauges the impact and promotes responsible use of ChatGPT for better computer programming education in this age of technology where Artificial Intelligence continuously evolves."}, {"title": "ChatGPT to Motivate Critical Thinking in the Teaching\u2013Learning Process of First Semester Students at the Technical University of Ambato", "year": 2024, "country": "Ecuador", "doi": "10.1007/978-981-99-8894-5_15", "know": "yes", "know_text": "On the other hand, the worldwide release of the ChatGPT tool is revolutionizing the way students and teachers are transforming the way they have been developing educational activities; in the present study, ChatGPT, being a language model based on artificial intelligence schemes, contributes to critical thinking in first semester undergraduate students.", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "ChatGPT Told Me to Say It: AI Chatbots and Class Participation Apprehension in University Students", "year": 2025, "country": "United States", "doi": "10.3390/educsci15070897", "know": "no", "know_text": "", "use": "yes", "use_text": "Following comprehensive training in AI use and prompt design given to the entire class, participants employed systematic consultation frameworks for managing classroom discourse trepidations.", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "ChatGPT-3.5 as writing assistance in students' essays", "year": 2023, "country": "Croatia", "doi": "10.1057/s41599-023-02269-7", "know": "yes", "know_text": "ChatGPT-3.5, an AI language model capable of text generation, translation, summarization, and question-answering, has recently been released for public use.", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "CHATGPT-ASSISTED RETRIEVAL PRACTICE AND EXAM SCORES: DOES IT WORK?", "year": 2025, "country": "Malaysia", "doi": "10.28945/5474", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "ChatGPT-enhanced mobile instant messaging in online learning: Effects on student outcomes and perceptions", "year": 2025, "country": "Taiwan", "doi": "10.1016/j.chb.2025.108659", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "ChatGPT, a brand-new tool to strengthen timeless competencies", "year": 2023, "country": "Mexico", "doi": "10.3389/feduc.2023.1251163", "know": "yes", "know_text": "In November 2022, the public release of ChatGPT, an artificial intelligence (AI)-based natural language model, was a groundbreaking point in many sectors of human life and education was not the exception.", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "ChatGPT: Revolutionizing student achievement in the electronic magnetism unit for eleventh-grade students in Emirates schools", "year": 2023, "country": null, "doi": "10.30935/cedtech/13417", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "ChatGPT\u2019s Motivational Effects on Japanese University EFL Learners: A Qualitative Analysis", "year": 2024, "country": "Japan", "doi": "10.58304/ijts.20240303", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Comparison of the Effectiveness of Flipped Classroom Using Videos and ChatGPT in Chemical Engineering Education", "year": 2025, "country": "Mexico", "doi": "10.1007/978-981-96-5658-5_112", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Computer Science Education in ChatGPT Era: Experiences from an Experiment in a Programming Course for Novice Programmers", "year": 2024, "country": "Slovenia", "doi": "10.3390/math12050629", "know": "yes", "know_text": "The use of large language models with chatbots like ChatGPT has become increasingly popular among students, especially in Computer Science education.", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "\u2018critical chatting\u2019 or \u2018casual cheating\u2019: How graduate efl students utilize chatgpt for academic writing", "year": 2025, "country": null, "doi": "10.1080/09588221.2025.2479141", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "yes", "ethics_text": "In conclusion, students demonstrated a sound understanding of ChatGPT\u2019s affordances for academic writing and a tendency of \u2018critical chatting\u2019 rather than \u2018casual cheating,\u2019 despite varying depth."}, {"title": "Critical minds: enhancing education with ChatGPT", "year": 2024, "country": "Portugal", "doi": "10.1080/2331186X.2024.2415286", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "The Effect of Flipped Interactive Learning (FIL) Based on ChatGPT on Students\u2019 Skills in a Large Programming Class", "year": 2024, "country": "Jordan", "doi": "10.18178/ijiet.2024.14.11.2182", "know": "yes", "know_text": "This study aimed to examine the impact of the FIL instructional model based on Chat Generative Pre-Trained Transformer (ChatGPT) on students\u2019 programming skills in an undergraduate course.", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Effects of three levels of AI integration on second language academic writing: Evaluating restricted, guided, and free use of ChatGPT", "year": 2025, "country": "South Korea", "doi": "10.1016/j.system.2025.103820", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Empowering ChatGPT with guidance mechanism in blended learning: effect of self-regulated learning, higher-order thinking skills, and knowledge construction", "year": 2024, "country": "Taiwan", "doi": "10.1186/s41239-024-00447-4", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "ENHANCING L2 WRITING SKILLS: CHATGPT AS AN AUTOMATED FEEDBACK TOOL", "year": 2024, "country": "Turkey", "doi": "10.28945/5370", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Enhancing Learning Dynamics: Integrating Interactive Learning Environments and ChatGPT for Computer Networking Lessons", "year": 2024, "country": "Japan", "doi": "10.1016/j.procs.2024.09.198", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Enhancing postgraduate digital academic writing proficiency: The interplay of artificial intelligence tools and chatgpt", "year": 2025, "country": null, "doi": "10.1080/10494820.2025.2454445", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "An Exploratory Study of the ChatGPT Use of Vietnamese Graduate Students in a Research Writing Course", "year": 2025, "country": null, "doi": "10.4018/979-8-3693-7260-9.ch010", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Implementing Cognitive Behavioral Therapy in Chatbots to Reduce Students' Exam Stress using ChatGPT", "year": 2024, "country": "Sri Lanka", "doi": "10.1109/SLAAI-ICAI63667.2024.10844930", "know": "yes", "know_text": "It leverages OpenAI's GPT-3.5 turbo LLM for generating lifelike interactions and uses a vector database to store domain-specific knowledge.", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Improving Academic Writing Proficiency for EFL Students: Leveraging ChatGPT Using Data-Driven Learning Principles", "year": 2025, "country": "Thailand", "doi": "10.61508/refl.v32i1.280410", "know": "yes", "know_text": "Experimental Group 1 was taught to compare their own writing with paper-based sample IELTS essays, and Experimental Group 2 used ChatGPT (GPT 3.5) generated paraphrases of their own compositions and guided worksheets for students to compare and analyze.", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Incorporating ChatGPT for EFL Writing and Its Effects on Writing Engagement", "year": 2025, "country": null, "doi": "10.4018/IJCALLT.367874", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Integrating peer assessment cycle into ChatGPT for STEM education: A randomised controlled trial on knowledge, skills, and attitudes enhancement", "year": 2025, "country": "Taiwan", "doi": "10.1111/jcal.13085", "know": "yes", "know_text": "Objectives: This study introduces PA-GPT, using ChatGPT as a \u201cvirtual peer\u201d in peer assessments to promote active learning and enhance knowledge, higher-order thinking skills (HOTS), and attitudes\u2014the core of KSA in STEM. | They were randomly assigned to the experimental group (n = 31) using PA-GPT or the control group (n = 30) using traditional ChatGPT. | Results and Conclusions: ANCOVA results showed that PA-GPT significantly outperformed traditional ChatGPT in enhancing knowledge construction (F = 9.89, p = 0.002), critical thinking (F = 37.00, p < 0.001), problem-solving (F = 9.40, p = 0.003), creativity (F = 7.22, p = 0.009), and attitudes towards mathematics (F = 25.52, p < 0.001), engineering/technology (F = 16.06, p < 0.001), and 21st-century learning (F = 26.38, p < 0.001). | These findings demonstrate that PA-GPT effectively addresses challenges in student engagement and HOTS development in STEM education by simulating peer interactions. | Peer Assessment with ChatGPT (PA-GPT) promotes active learning and self-reflection, potentially revolutionising AI-assisted education in large class settings.", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "The Integration of ChatGPT in English for Foreign Language Course: Elevating AI Writing Assistant Acceptance", "year": 2025, "country": "Indonesia", "doi": "10.1080/07380569.2024.2446239", "know": "no", "know_text": "", "use": "yes", "use_text": "Ninety-five English as a Foreign Language (EFL) students participated in a four-week take-home assignment using a writing prompt provided by their lecturer.", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Leveraging ChatGPT to enhance students\u2019 writing skills, engagement, and feedback literacy", "year": 2024, "country": "Indonesia", "doi": "10.55214/25768484.v8i4.1600", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Using ChatGPT in Undergraduate Computer Science and Software Engineering Courses: A Students' Perspective", "year": 2024, "country": "United States", "doi": "10.1109/FIE61694.2024.10892934", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Using ChatGPT to bring non-player characters to life: Effects on students\u2019 storyline-driven game-based writing learning", "year": 2025, "country": "China", "doi": "10.1016/j.compedu.2025.105414", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Engineering Students' Experiences With ChatGPT to Generate Code for Disciplinary Programming", "year": 2025, "country": null, "doi": "10.1002/cae.70090", "know": "yes", "know_text": "Large Language Models (LLMs) are transforming several aspects of our lives, including text and code generation. | Our approach involved implementing a use\u2010modify\u2010create sequence, culminating in a productive failure activity where students engaged in conversations with the LLM encountered desirable difficulties.", "use": "yes", "use_text": "We designed this activity guided by the productive failure framework: since LLMs do not necessarily produce correct code from a single prompt, students would need to use these failures to give feedback, potentially increasing their own understanding of MATLAB coding and FEA. | The results suggest that while students find ChatGPT useful for efficient code generation, they struggle to: (1) understand a more sophisticated algorithm compared to what they had experienced in class; (2) find and fix bugs in the generated code; (3) learn about disciplinary concepts while they are also trying to fix the code; and (4) identify effective prompting strategies to instruct the ChatGPT how to complete the task.", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Competition between human learners and ChatGPT: enhancing university EFL students\u2019 reading comprehension and critical thinking through competitive questioning", "year": 2025, "country": "China", "doi": "10.1080/09588221.2025.2577356", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Lessons from Using ChatGPT in Calculus: Insights from Two Contrasting Cases", "year": 2025, "country": "United States", "doi": "10.1007/s41686-025-00098-2", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Students' perceptions of using ChatGPT in a physics class as a virtual tutor", "year": 2023, "country": "United States", "doi": "10.1186/s41239-023-00434-1", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "yes", "evaluate_text": "Specifically, the study examined the accuracy of ChatGPT in answering physics questions, the relationship between students' ChatGPT trust levels and answer accuracy, and the influence of trust on students' perceptions of ChatGPT.", "ethics": "no", "ethics_text": ""}, {"title": "WIP: Supporting Student Understanding of Finite Element Analysis and Computational Science: Classroom Scaffolding and ChatGPT", "year": 2024, "country": "Colombia", "doi": "10.1109/FIE61694.2024.10893514", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Using ChatGPT to promote research competency: English as a Foreign Language undergraduates' perceptions and practices across varied metacognitive awareness levels", "year": 2024, "country": "Saudi Arabia", "doi": "10.1111/jcal.12948", "know": "no", "know_text": "", "use": "yes", "use_text": "Key factors for effective ChatGPT use included prompt formulation, systematic thinking, self-regulation strategies, and trust in AI.", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Metacognitive Awareness and EFL Learners' Perceptions and Experiences in Utilising ChatGPT for Writing Feedback", "year": 2025, "country": null, "doi": "10.1111/ejed.12811", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Structured Prompts, Better Outcomes? Exploring the Effects of a Structured Interface with ChatGPT in a Graduate Robotics Course", "year": 2026, "country": "Switzerland", "doi": "10.1007/978-3-032-03870-8_7", "know": "yes", "know_text": "Prior research shows that how students engage with Large Language Models (LLMs) influences their problem-solving and understanding, reinforcing the need to support productive LLM-uses that promote learning. | This study evaluates the impact of a structured GPT platform designed to promote \u201cgood\u201d prompting behavior with data from 58 students in a graduate-level robotics course.", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "Using ChatGPT During Implementation of Programs in Education", "year": 2024, "country": "Slovakia", "doi": "10.4230/OASIcs.ICPEC.2024.18", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}, {"title": "One year in the classroom with ChatGPT: empirical insights and transformative impacts", "year": 2025, "country": "United States", "doi": "10.3389/feduc.2025.1574477", "know": "no", "know_text": "", "use": "no", "use_text": "", "evaluate": "no", "evaluate_text": "", "ethics": "no", "ethics_text": ""}];
+
+/* ── Country → ISO-3 mapping ── */
+const iso3 = {
+  "United States":"USA","Brazil":"BRA","Indonesia":"IDN","Mexico":"MEX","China":"CHN",
+  "Germany":"DEU","Canada":"CAN","Spain":"ESP","Switzerland":"CHE","Taiwan":"TWN",
+  "Oman":"OMN","Pakistan":"PAK","South Korea":"KOR","Jordan":"JOR","Australia":"AUS",
+  "United Kingdom":"GBR","Romania":"ROU","Philippines":"PHL","Ecuador":"ECU",
+  "Croatia":"HRV","Malaysia":"MYS","Ghana":"GHA","Portugal":"PRT","Slovenia":"SVN",
+  "Colombia":"COL","Saudi Arabia":"SAU","Sri Lanka":"LKA","Thailand":"THA",
+  "Slovakia":"SVK","Japan":"JPN","Turkey":"TUR","Ghana":"GHA","Israel":"ISR"
+};
+
+/* ── Country counts ── */
+const countryCounts = {};
+articles.forEach(a => {
+  if (a.country) countryCounts[a.country] = (countryCounts[a.country] || 0) + 1;
+});
+
+/* ── World map ── */
+const mapCountries = Object.keys(countryCounts);
+const mapCodes = mapCountries.map(c => iso3[c] || c);
+const mapValues = mapCountries.map(c => countryCounts[c]);
+const mapText = mapCountries.map((c,i) => `${c}: ${mapValues[i]} article${mapValues[i]>1?'s':''}`);
+
+Plotly.newPlot('map-div', [{
+  type: 'choropleth',
+  locationmode: 'ISO-3',
+  locations: mapCodes,
+  z: mapValues,
+  text: mapText,
+  hovertemplate: '%{text}<extra></extra>',
+  colorscale: [
+    [0, '#cff1fb'],
+    [0.33, '#29B5E8'],
+    [0.66, '#0077b6'],
+    [1, '#023e8a']
+  ],
+  colorbar: {
+    title: { text: 'Articles', font: { size: 11 } },
+    thickness: 12,
+    len: 0.7
+  },
+  marker: { line: { color: '#fff', width: 0.5 } }
+}], {
+  geo: {
+    showframe: false,
+    showcoastlines: true,
+    coastlinecolor: '#cbd5e1',
+    showland: true,
+    landcolor: '#f1f5f9',
+    showocean: true,
+    oceancolor: '#f8fafc',
+    projection: { type: 'natural earth' }
+  },
+  margin: { t: 0, b: 0, l: 0, r: 0 },
+  paper_bgcolor: 'transparent',
+  plot_bgcolor: 'transparent'
+}, { responsive: true, displayModeBar: false });
+
+/* ── Year chart ── */
+const yearCounts = {};
+articles.forEach(a => { if (a.year) yearCounts[a.year] = (yearCounts[a.year] || 0) + 1; });
+const years = Object.keys(yearCounts).sort();
+
+new Chart(document.getElementById('year-chart'), {
+  type: 'bar',
+  data: {
+    labels: years,
+    datasets: [{
+      label: 'Articles',
+      data: years.map(y => yearCounts[y]),
+      backgroundColor: '#29B5E8cc',
+      borderColor: '#29B5E8',
+      borderWidth: 1.5,
+      borderRadius: 6
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: { label: ctx => ` ${ctx.parsed.y} article${ctx.parsed.y > 1 ? 's' : ''}` }
+      }
+    },
+    scales: {
+      y: {
+        beginAtZero: true,
+        ticks: { stepSize: 1, color: '#64748b', font: { size: 11 } },
+        grid: { color: '#f1f5f9' }
+      },
+      x: {
+        ticks: { color: '#64748b', font: { size: 11 } },
+        grid: { display: false }
+      }
+    }
+  }
+});
+
+/* ── GLAT dimension bar ── */
+const DIMS = [
+  { key: 'know',     label: 'Know & Understand', color: 'rgba(41,181,232,0.85)',  border: '#007ead' },
+  { key: 'use',      label: 'Use & Apply',        color: 'rgba(155,126,200,0.85)', border: '#5a3a96' },
+  { key: 'evaluate', label: 'Evaluate & Create',  color: 'rgba(212,20,122,0.80)',  border: '#9a0054' },
+  { key: 'ethics',   label: 'Ethics',             color: 'rgba(20,184,166,0.85)',  border: '#0d9488' },
+];
+
+const dimCounts = {};
+DIMS.forEach(d => { dimCounts[d.key] = articles.filter(a => a[d.key] === 'yes').length; });
+
+new Chart(document.getElementById('dim-chart'), {
+  type: 'bar',
+  data: {
+    labels: DIMS.map(d => d.label),
+    datasets: [{
+      data: DIMS.map(d => dimCounts[d.key]),
+      backgroundColor: DIMS.map(d => d.color),
+      borderColor: DIMS.map(d => d.border),
+      borderWidth: 1.5,
+      borderRadius: 6
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: ctx => ` ${ctx.parsed.x} of ${articles.length} articles`
+        }
+      }
+    },
+    scales: {
+      x: {
+        beginAtZero: true,
+        max: articles.length,
+        ticks: { stepSize: 5, color: '#64748b', font: { size: 11 } },
+        grid: { color: '#f1f5f9' }
+      },
+      y: {
+        ticks: { color: '#475569', font: { size: 12, weight: '500' } },
+        grid: { display: false }
+      }
+    }
+  }
+});
+
+/* ── Article table + filter ── */
+const tt = document.getElementById('tt');
+let activeFilter = 'all';
+
+// filter buttons
+const filterRow = document.getElementById('filter-row');
+[{ key: 'all', label: 'All' },
+ { key: 'know', label: 'Know & Understand' },
+ { key: 'use', label: 'Use & Apply' },
+ { key: 'evaluate', label: 'Evaluate & Create' },
+ { key: 'ethics', label: 'Ethics' }
+].forEach(f => {
+  const btn = document.createElement('button');
+  btn.className = 'filter-btn' + (f.key === 'all' ? ' active' : '');
+  btn.textContent = f.label;
+  btn.dataset.key = f.key;
+  btn.addEventListener('click', () => {
+    activeFilter = f.key;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderTable();
+  });
+  filterRow.appendChild(btn);
+});
+
+const dimMeta = {
+  know:     { label: 'Know',     bg: '#e0f5fd', fg: '#007ead' },
+  use:      { label: 'Use',      bg: '#ede9f8', fg: '#5a3a96' },
+  evaluate: { label: 'Evaluate', bg: '#fde8f3', fg: '#9a0054' },
+  ethics:   { label: 'Ethics',   bg: '#d0faf6', fg: '#0d9488' },
+};
+
+function renderTable() {
+  const tbody = document.getElementById('article-tbody');
+  tbody.innerHTML = '';
+  const filtered = activeFilter === 'all'
+    ? articles
+    : articles.filter(a => a[activeFilter] === 'yes');
+
+  filtered.forEach(a => {
+    const tr = document.createElement('tr');
+
+    // year
+    const tdYear = document.createElement('td');
+    tdYear.textContent = a.year || '–';
+    tr.appendChild(tdYear);
+
+    // title
+    const tdTitle = document.createElement('td');
+    tdTitle.className = 'title-cell';
+    if (a.doi) {
+      tdTitle.innerHTML = `<a href="https://doi.org/${a.doi}" target="_blank" rel="noopener">${escHtml(a.title)}</a>`;
+    } else {
+      tdTitle.textContent = a.title;
+    }
+    tr.appendChild(tdTitle);
+
+    // country
+    const tdCountry = document.createElement('td');
+    tdCountry.textContent = a.country || '–';
+    tr.appendChild(tdCountry);
+
+    // dimension badges
+    ['know', 'use', 'evaluate', 'ethics'].forEach(dim => {
+      const td = document.createElement('td');
+      const badge = document.createElement('span');
+      const isYes = a[dim] === 'yes';
+      badge.className = 'dim-badge ' + (isYes ? 'dim-yes' : 'dim-no');
+      badge.style.background = isYes ? dimMeta[dim].bg : '#f1f5f9';
+      badge.style.color = isYes ? dimMeta[dim].fg : '#94a3b8';
+      badge.textContent = isYes ? 'yes' : 'no';
+
+      if (isYes && a[dim + '_text']) {
+        badge.addEventListener('mouseenter', e => showTt(e, dimMeta[dim].label, a[dim + '_text'], a.title));
+        badge.addEventListener('mousemove', moveTt);
+        badge.addEventListener('mouseleave', hideTt);
+      }
+      td.appendChild(badge);
+      tr.appendChild(td);
+    });
+
+    tbody.appendChild(tr);
+  });
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function showTt(e, dimLabel, text, title) {
+  const sentences = text.split(' | ').map(s => `<li>${escHtml(s.trim())}</li>`).join('');
+  tt.innerHTML = `<strong>${dimLabel}</strong><ul>${sentences}</ul>`;
+  tt.style.display = 'block';
+  moveTt(e);
+}
+
+function moveTt(e) {
+  const x = e.clientX + 14;
+  const y = e.clientY - 10;
+  const w = tt.offsetWidth;
+  const h = tt.offsetHeight;
+  tt.style.left = (x + w > window.innerWidth - 10 ? x - w - 28 : x) + 'px';
+  tt.style.top  = (y + h > window.innerHeight - 10 ? y - h + 20 : y) + 'px';
+}
+
+function hideTt() { tt.style.display = 'none'; }
+
+renderTable();
+</script>
+</body>
+</html>
